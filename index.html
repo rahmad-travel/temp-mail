@@ -83,6 +83,10 @@
       <button class="primary" id="btnSalin">📋 Salin alamat</button>
       <button class="ghost" id="btnBaru">🔄 Ganti alamat baru</button>
     </div>
+    <div class="btnrow">
+      <button class="ghost" id="btnPerpanjang">⏰ Perpanjang +1 jam</button>
+    </div>
+    <div id="infoPerpanjang" style="margin-top:8px;font-size:13px;color:var(--muted);text-align:center"></div>
   </section>
 
   <div class="kodebox" id="kodebox">
@@ -94,7 +98,7 @@
   </div>
 
   <div class="warn">
-    ⚠️ <b>Penting:</b> alamat ini hanya bertahan <b>±1 jam</b>, sesudah itu mati dan emailnya hilang.
+    ⚠️ <b>Penting:</b> alamat ini bertahan <b>±1 jam</b> dan bisa diperpanjang <b>+1 jam, maksimal 2 kali</b> (total ±3 jam) lewat tombol Perpanjang. Sesudah itu mati dan emailnya hilang.
     Jangan pakai untuk akun penting atau bank. Begitu akun yang kamu buat sudah jadi,
     langsung tambahkan <b>email asli atau nomor HP</b> di pengaturannya supaya tidak terkunci.
   </div>
@@ -129,7 +133,8 @@
   var API = "https://api.guerrillamail.com/ajax.php";
   var UMUR = 3600; // detik, ±1 jam
   var KUNCI = "temp-mail-rahmad-v1";
-  var sesi = null;      // {alamat, sid, dibuat} dibuat = epoch detik
+  var sesi = null;      // {alamat, sid, dibuat, perpanjangan} dibuat = epoch detik (bisa di masa depan sesudah diperpanjang)
+  var MAKS_PERPANJANG = 2;
   var seq = 0;
   var emailTerlihat = {}; // mail_id -> data
   var timerCek = null, timerHitung = null;
@@ -196,16 +201,30 @@
 
   function gambarAlamat(){
     $("alamat").textContent = sesi ? sesi.alamat : "Mengambil alamat…";
+    gambarPerpanjang();
     hitungMundur();
+  }
+  function gambarPerpanjang(){
+    var n = sesi ? (sesi.perpanjangan || 0) : 0;
+    var btn = $("btnPerpanjang");
+    btn.disabled = !sesi || n >= MAKS_PERPANJANG;
+    btn.textContent = n >= MAKS_PERPANJANG
+      ? "⏰ Sudah diperpanjang maksimal (2x)"
+      : "⏰ Perpanjang +1 jam";
+    $("infoPerpanjang").textContent = sesi
+      ? "Sudah diperpanjang " + n + " dari maksimal " + MAKS_PERPANJANG + " kali • total umur alamat ±" + (1 + n) + " jam, bisa sampai ±3 jam"
+      : "";
   }
   function hitungMundur(){
     if (!sesi){ $("sisa").textContent = ""; return; }
     var sisa = sisaDetik();
-    var m = Math.floor(sisa/60), d = sisa % 60;
+    var j = Math.floor(sisa/3600), m = Math.floor((sisa%3600)/60), d = sisa % 60;
+    var teksSisa = (j > 0 ? j + " jam " : "") + m + " menit " + (d<10?"0":"") + d + " detik";
     $("sisa").innerHTML = sisa > 0
-      ? "Sisa waktu alamat ini: <b>" + m + " menit " + (d<10?"0":"") + d + " detik</b>"
+      ? "Sisa waktu alamat ini: <b>" + teksSisa + "</b>"
       : "<b>Alamat sudah kedaluwarsa.</b> Membuat alamat baru…";
-    $("barisi").style.width = Math.round(sisa/UMUR*100) + "%";
+    var total = UMUR * (1 + (sesi.perpanjangan || 0));
+    $("barisi").style.width = Math.min(100, Math.round(sisa/total*100)) + "%";
     if (sisa <= 0){
       clearInterval(timerHitung);
       toast("Alamat lama kedaluwarsa, dibuatkan yang baru");
@@ -222,7 +241,8 @@
         sesi = {
           alamat: d.email_addr,
           sid: d.sid_token,
-          dibuat: Number(d.email_timestamp) || Math.floor(Date.now()/1000)
+          dibuat: Number(d.email_timestamp) || Math.floor(Date.now()/1000),
+          perpanjangan: 0
         };
         // email_timestamp dari server bisa beda zona; jangkar ke jam HP bila selisihnya jauh
         var sekarang = Math.floor(Date.now()/1000);
@@ -286,6 +306,34 @@
       $("kode").textContent = kodeTerbaru;
       $("kodebox").classList.add("show");
     }
+  }
+
+  function perpanjang(){
+    if (!sesi || (sesi.perpanjangan || 0) >= MAKS_PERPANJANG) return;
+    if (sisaDetik() <= 0){ toast("Alamat sudah kedaluwarsa, tidak bisa diperpanjang"); return; }
+    var btn = $("btnPerpanjang");
+    btn.disabled = true;
+    btn.textContent = "⏰ Memperpanjang…";
+    panggil({ f:"extend", sid_token: sesi.sid, ip:"127.0.0.1", agent:"Mozilla" })
+      .then(function(d){
+        if (d && d.sid_token) sesi.sid = d.sid_token;
+        if (!d || d.expired || Number(d.affected) !== 1){
+          toast("Perpanjangan ditolak server, coba lagi sebentar");
+          gambarPerpanjang();
+          return;
+        }
+        sesi.perpanjangan = (sesi.perpanjangan || 0) + 1;
+        // email_timestamp hasil extend bisa di masa depan; itu jangkar kedaluwarsa yang baru
+        var ts = Number(d.email_timestamp);
+        if (ts) sesi.dibuat = ts;
+        else sesi.dibuat += UMUR;
+        simpan(); gambarPerpanjang(); hitungMundur();
+        toast("Alamat diperpanjang +1 jam ✅");
+      })
+      .catch(function(){
+        toast("Gagal memperpanjang, periksa koneksi lalu coba lagi");
+        gambarPerpanjang();
+      });
   }
 
   function cekInbox(){
@@ -370,6 +418,7 @@
       buatAlamatBaru();
     }
   };
+  $("btnPerpanjang").onclick = perpanjang;
   $("btnCek").onclick = function(){ cekInbox(); toast("Mengecek inbox…"); };
   $("btnTutup").onclick = function(){ $("isi").classList.remove("show"); };
 
