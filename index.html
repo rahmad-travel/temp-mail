@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Temp Mail RAHMAD — Email Sementara</title>
+<meta name="description" content="Email sementara pribadi: ambil alamat, salin, dan cek kode verifikasi langsung dari HP.">
+<meta name="theme-color" content="#0b5ed7">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--blue:#0b5ed7;--blue2:#084298;--bg:#eef4fb;--card:#fff;--text:#16233a;--muted:#5b6b82;--line:#d7e3f2;--ok:#0a7d42;--warn:#fff7e6;--warnline:#f0c36d;--radius:16px}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);padding:16px 14px 48px}
+  .wrap{max-width:640px;margin:0 auto}
+  header{text-align:center;padding:14px 0 18px}
+  header .logo{font-size:44px;line-height:1}
+  header h1{font-size:26px;margin-top:6px}
+  header p{color:var(--muted);margin-top:4px;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px;box-shadow:0 2px 10px rgba(11,94,215,.06)}
+  .label{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+  #alamat{font-size:clamp(18px,5.4vw,26px);font-weight:800;word-break:break-all;line-height:1.25}
+  #sisa{margin-top:8px;font-size:14px;color:var(--muted)}
+  #sisa b{color:var(--blue)}
+  .bar{height:8px;background:var(--line);border-radius:99px;margin-top:10px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),#35a7ff);border-radius:99px;transition:width 1s linear}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 16px;cursor:pointer;min-height:48px}
+  button:active{transform:scale(.98)}
+  .primary{background:var(--blue);color:#fff;flex:1}
+  .primary:hover{background:var(--blue2)}
+  .ghost{background:#e7f0fc;color:var(--blue2);flex:1}
+  button:disabled{opacity:.55;cursor:wait}
+  .warn{background:var(--warn);border:1px solid var(--warnline);border-radius:var(--radius);padding:14px 16px;font-size:14px;line-height:1.55;margin-bottom:14px}
+  .warn b{color:#8a5a00}
+  .inboxhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .inboxhead h2{font-size:18px}
+  #status{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);display:inline-block}
+  .dot.spin{background:#f0a500;animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  #daftar{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+  .mail{border:1px solid var(--line);border-radius:12px;padding:13px 14px;cursor:pointer;background:#fbfdff;text-align:left;width:100%;font-weight:400}
+  .mail:hover{border-color:var(--blue)}
+  .mail .from{font-weight:800;font-size:15px;word-break:break-all}
+  .mail .subj{font-weight:700;margin-top:2px}
+  .mail .meta{color:var(--muted);font-size:13px;margin-top:3px}
+  .mail .excerpt{color:var(--muted);font-size:14px;margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .mail.unread{border-left:5px solid var(--blue)}
+  .kodebox{display:none;background:#e8f7ee;border:2px dashed var(--ok);border-radius:var(--radius);padding:16px;text-align:center;margin-bottom:14px}
+  .kodebox.show{display:block}
+  .kodebox .label{color:var(--ok)}
+  #kode{font-size:42px;font-weight:900;letter-spacing:.18em;color:var(--ok);word-break:break-all}
+  #isi{display:none}
+  #isi.show{display:block}
+  #isi h3{font-size:17px;word-break:break-word}
+  #isi .meta{color:var(--muted);font-size:13px;margin:6px 0 12px;word-break:break-all}
+  #badan{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.6;border-top:1px solid var(--line);padding-top:12px;max-height:55vh;overflow:auto}
+  #badan a{color:var(--blue)}
+  .empty{text-align:center;color:var(--muted);padding:26px 10px;font-size:15px;line-height:1.6}
+  #error{display:none;background:#fdecec;border:1px solid #f3b3b3;color:#8c1d1d;border-radius:var(--radius);padding:14px 16px;margin-bottom:14px;font-size:14px;line-height:1.55}
+  #error.show{display:block}
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(80px);background:#16233a;color:#fff;padding:12px 20px;border-radius:99px;font-weight:700;transition:transform .25s;z-index:9;max-width:92vw;text-align:center}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  footer{text-align:center;color:var(--muted);font-size:13px;line-height:1.6;padding:8px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">📬</div>
+    <h1>Temp Mail RAHMAD</h1>
+    <p>Email sementara untuk cek kode sendiri dari HP</p>
+  </header>
+
+  <div id="error"></div>
+
+  <section class="card">
+    <div class="label">Alamat email sementara kamu</div>
+    <div id="alamat">Mengambil alamat…</div>
+    <div id="sisa"></div>
+    <div class="bar"><i id="barisi" style="width:100%"></i></div>
+    <div class="btnrow">
+      <button class="primary" id="btnSalin">📋 Salin alamat</button>
+      <button class="ghost" id="btnBaru">🔄 Ganti alamat baru</button>
+    </div>
+  </section>
+
+  <div class="kodebox" id="kodebox">
+    <div class="label">Kode verifikasi terdeteksi</div>
+    <div id="kode">------</div>
+    <div class="btnrow">
+      <button class="primary" id="btnSalinKode">📋 Salin kode</button>
+    </div>
+  </div>
+
+  <div class="warn">
+    ⚠️ <b>Penting:</b> alamat ini hanya bertahan <b>±1 jam</b>, sesudah itu mati dan emailnya hilang.
+    Jangan pakai untuk akun penting atau bank. Begitu akun yang kamu buat sudah jadi,
+    langsung tambahkan <b>email asli atau nomor HP</b> di pengaturannya supaya tidak terkunci.
+  </div>
+
+  <section class="card">
+    <div class="inboxhead">
+      <h2>📥 Kotak masuk</h2>
+      <div id="status"><span class="dot" id="dot"></span><span id="statusteks">menyiapkan…</span></div>
+    </div>
+    <div class="btnrow">
+      <button class="ghost" id="btnCek">🔍 Cek inbox sekarang</button>
+    </div>
+    <div id="daftar"><div class="empty">Menunggu email masuk…<br>Pakai alamat di atas untuk daftar, emailnya akan muncul di sini otomatis.</div></div>
+  </section>
+
+  <section class="card" id="isi">
+    <h3 id="isisubjek"></h3>
+    <div class="meta" id="isimeta"></div>
+    <div id="badan"></div>
+    <div class="btnrow">
+      <button class="ghost" id="btnTutup">← Kembali ke daftar</button>
+    </div>
+  </section>
+
+  <footer>Cara pakai: 1) Salin alamat &nbsp;•&nbsp; 2) Pakai untuk daftar &nbsp;•&nbsp; 3) Kode muncul di sini, tinggal salin.<br>Inbox dicek otomatis tiap 10 detik.</footer>
+</div>
+<div id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var API = "https://api.guerrillamail.com/ajax.php";
+  var UMUR = 3600; // detik, ±1 jam
+  var KUNCI = "temp-mail-rahmad-v1";
+  var sesi = null;      // {alamat, sid, dibuat} dibuat = epoch detik
+  var seq = 0;
+  var emailTerlihat = {}; // mail_id -> data
+  var timerCek = null, timerHitung = null;
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  function toast(pesan){
+    var t = $("toast"); t.textContent = pesan; t.classList.add("show");
+    clearTimeout(t._x); t._x = setTimeout(function(){ t.classList.remove("show"); }, 2200);
+  }
+  function tampilError(pesan){
+    var e = $("error");
+    e.innerHTML = "";
+    var p = document.createElement("div"); p.textContent = pesan; e.appendChild(p);
+    var b = document.createElement("button");
+    b.className = "ghost"; b.textContent = "Coba lagi"; b.style.marginTop = "10px";
+    b.onclick = function(){ e.classList.remove("show"); mulai(true); };
+    e.appendChild(b);
+    e.classList.add("show");
+  }
+  function status(teks, sibuk){
+    $("statusteks").textContent = teks;
+    $("dot").className = "dot" + (sibuk ? " spin" : "");
+  }
+  function salin(teks, pesan){
+    function selesai(){ toast(pesan || "Tersalin ✅"); }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(teks).then(selesai, function(){ salinCadangan(teks); selesai(); });
+    } else { salinCadangan(teks); selesai(); }
+  }
+  function salinCadangan(teks){
+    var ta = document.createElement("textarea");
+    ta.value = teks; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch(e){}
+    document.body.removeChild(ta);
+  }
+
+  function panggil(params){
+    var qs = Object.keys(params).map(function(k){
+      return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]);
+    }).join("&");
+    return fetch(API + "?" + qs, { headers: { "Accept": "application/json" } })
+      .then(function(r){
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      });
+  }
+
+  function simpan(){
+    try { localStorage.setItem(KUNCI, JSON.stringify(sesi)); } catch(e){}
+  }
+  function muat(){
+    try {
+      var s = JSON.parse(localStorage.getItem(KUNCI) || "null");
+      if (s && s.alamat && s.sid && s.dibuat) return s;
+    } catch(e){}
+    return null;
+  }
+  function sisaDetik(){
+    if (!sesi) return 0;
+    return Math.max(0, UMUR - (Math.floor(Date.now()/1000) - sesi.dibuat));
+  }
+
+  function gambarAlamat(){
+    $("alamat").textContent = sesi ? sesi.alamat : "Mengambil alamat…";
+    hitungMundur();
+  }
+  function hitungMundur(){
+    if (!sesi){ $("sisa").textContent = ""; return; }
+    var sisa = sisaDetik();
+    var m = Math.floor(sisa/60), d = sisa % 60;
+    $("sisa").innerHTML = sisa > 0
+      ? "Sisa waktu alamat ini: <b>" + m + " menit " + (d<10?"0":"") + d + " detik</b>"
+      : "<b>Alamat sudah kedaluwarsa.</b> Membuat alamat baru…";
+    $("barisi").style.width = Math.round(sisa/UMUR*100) + "%";
+    if (sisa <= 0){
+      clearInterval(timerHitung);
+      toast("Alamat lama kedaluwarsa, dibuatkan yang baru");
+      buatAlamatBaru();
+    }
+  }
+
+  function buatAlamatBaru(){
+    status("mengambil alamat baru…", true);
+    $("btnBaru").disabled = true;
+    return panggil({ f:"get_email_address", ip:"127.0.0.1", agent:"Mozilla" })
+      .then(function(d){
+        if (!d || !d.email_addr || !d.sid_token) throw new Error("respons kosong");
+        sesi = {
+          alamat: d.email_addr,
+          sid: d.sid_token,
+          dibuat: Number(d.email_timestamp) || Math.floor(Date.now()/1000)
+        };
+        // email_timestamp dari server bisa beda zona; jangkar ke jam HP bila selisihnya jauh
+        var sekarang = Math.floor(Date.now()/1000);
+        if (Math.abs(sekarang - sesi.dibuat) > 600) sesi.dibuat = sekarang;
+        seq = 0; emailTerlihat = {};
+        simpan(); gambarAlamat(); gambarDaftar([]);
+        $("kodebox").classList.remove("show");
+        $("isi").classList.remove("show");
+        status("alamat siap, menunggu email", false);
+        return cekInbox();
+      })
+      .catch(function(){
+        status("gagal mengambil alamat", false);
+        tampilError("Tidak bisa mengambil alamat email sementara. Periksa koneksi internet kamu, lalu coba lagi.");
+      })
+      .then(function(){ $("btnBaru").disabled = false; });
+  }
+
+  function deteksiKode(teks){
+    if (!teks) return null;
+    var bersih = String(teks).replace(/<[^>]*>/g, " ");
+    // utamakan angka dekat kata kode/code/verification/konfirmasi/otp
+    var m = bersih.match(/(?:kode|code|verification|konfirmasi|otp|pin)[^0-9]{0,40}(\d{4,8})/i);
+    if (m) return m[1];
+    m = bersih.match(/\b(\d{6})\b/);
+    if (m) return m[1];
+    m = bersih.match(/\b(\d{4,8})\b/);
+    return m ? m[1] : null;
+  }
+
+  function gambarDaftar(list){
+    var wadah = $("daftar");
+    wadah.innerHTML = "";
+    var nyata = (list || []).filter(function(m){
+      return !(m.mail_from && /guerrillamail\.com/i.test(m.mail_from) && /welcome/i.test(m.mail_subject || ""));
+    });
+    if (!nyata.length){
+      wadah.innerHTML = '<div class="empty">Belum ada email masuk.<br>Pakai alamat di atas untuk daftar, emailnya akan muncul di sini otomatis.</div>';
+      return;
+    }
+    nyata.forEach(function(m){
+      emailTerlihat[m.mail_id] = m;
+      var b = document.createElement("button");
+      b.className = "mail" + (String(m.mail_read) === "0" ? " unread" : "");
+      var kode = deteksiKode((m.mail_subject||"") + " " + (m.mail_excerpt||"") + " " + (m.mail_body||""));
+      b.innerHTML =
+        '<div class="from"></div><div class="subj"></div>' +
+        '<div class="meta"></div><div class="excerpt"></div>' +
+        (kode ? '<div class="meta" style="color:var(--ok);font-weight:800">Kode terdeteksi: ' + kode + '</div>' : "");
+      b.querySelector(".from").textContent = m.mail_from || "(tanpa pengirim)";
+      b.querySelector(".subj").textContent = m.mail_subject || "(tanpa judul)";
+      b.querySelector(".meta").textContent = m.mail_date || "";
+      b.querySelector(".excerpt").textContent = (m.mail_excerpt || "").replace(/\s+/g, " ").trim();
+      b.onclick = function(){ bukaEmail(m.mail_id); };
+      wadah.appendChild(b);
+    });
+    // kode dari email nyata terbaru
+    var terbaru = nyata[0];
+    var kodeTerbaru = deteksiKode((terbaru.mail_subject||"") + " " + (terbaru.mail_body||"") + " " + (terbaru.mail_excerpt||""));
+    if (kodeTerbaru){
+      $("kode").textContent = kodeTerbaru;
+      $("kodebox").classList.add("show");
+    }
+  }
+
+  function cekInbox(){
+    if (!sesi) return Promise.resolve();
+    if (sisaDetik() <= 0) return Promise.resolve();
+    status("mengecek inbox…", true);
+    return panggil({ f:"check_email", seq: seq, sid_token: sesi.sid })
+      .then(function(d){
+        if (d && d.sid_token) { sesi.sid = d.sid_token; simpan(); }
+        var list = (d && d.list) || [];
+        list.forEach(function(m){
+          var id = Number(m.mail_id);
+          if (!isNaN(id) && id > seq) seq = id;
+        });
+        // ambil daftar lengkap agar yang lama tetap tampil
+        return panggil({ f:"get_email_list", offset: 0, sid_token: sesi.sid });
+      })
+      .then(function(d){
+        if (d && d.sid_token) { sesi.sid = d.sid_token; simpan(); }
+        gambarDaftar((d && d.list) || []);
+        var jam = new Date();
+        status("terakhir dicek " + jam.toLocaleTimeString("id-ID", {hour:"2-digit",minute:"2-digit",second:"2-digit"}) + " • auto tiap 10 detik", false);
+      })
+      .catch(function(){
+        status("gagal mengecek, dicoba lagi otomatis", false);
+      });
+  }
+
+  function bukaEmail(id){
+    status("membuka email…", true);
+    panggil({ f:"fetch_email", email_id: id, sid_token: sesi.sid })
+      .then(function(d){
+        var m = d || emailTerlihat[id] || {};
+        $("isisubjek").textContent = m.mail_subject || "(tanpa judul)";
+        $("isimeta").textContent = "Dari: " + (m.mail_from || "-") + " • " + (m.mail_date || "");
+        var badan = m.mail_body || m.mail_excerpt || "";
+        // tampilkan sebagai teks aman (tanpa menjalankan HTML email)
+        $("badan").textContent = String(badan).replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "");
+        $("isi").classList.add("show");
+        var kode = deteksiKode((m.mail_subject||"") + " " + badan);
+        if (kode){
+          $("kode").textContent = kode;
+          $("kodebox").classList.add("show");
+        }
+        $("isi").scrollIntoView({ behavior:"smooth", block:"start" });
+        status("email dibuka", false);
+        cekInbox();
+      })
+      .catch(function(){
+        var m = emailTerlihat[id];
+        if (m){
+          $("isisubjek").textContent = m.mail_subject || "(tanpa judul)";
+          $("isimeta").textContent = "Dari: " + (m.mail_from || "-") + " • " + (m.mail_date || "");
+          $("badan").textContent = String(m.mail_body || m.mail_excerpt || "").replace(/<[^>]*>/g, "");
+          $("isi").classList.add("show");
+        }
+        status("isi lengkap gagal dimuat, menampilkan cuplikan", false);
+      });
+  }
+
+  function mulai(paksaBaru){
+    var lama = paksaBaru ? null : muat();
+    if (lama && (Math.floor(Date.now()/1000) - lama.dibuat) < UMUR){
+      sesi = lama;
+      gambarAlamat();
+      status("alamat sebelumnya dipakai lagi", false);
+      cekInbox();
+    } else {
+      if (lama) toast("Alamat lama sudah kedaluwarsa, dibuatkan yang baru");
+      buatAlamatBaru();
+    }
+    clearInterval(timerCek); clearInterval(timerHitung);
+    timerCek = setInterval(cekInbox, 10000);
+    timerHitung = setInterval(hitungMundur, 1000);
+  }
+
+  $("btnSalin").onclick = function(){ if (sesi) salin(sesi.alamat, "Alamat tersalin ✅"); };
+  $("btnSalinKode").onclick = function(){ salin($("kode").textContent.trim(), "Kode tersalin ✅"); };
+  $("btnBaru").onclick = function(){
+    if (confirm("Ganti alamat baru? Email di alamat lama tidak bisa dibuka lagi.")){
+      try { localStorage.removeItem(KUNCI); } catch(e){}
+      buatAlamatBaru();
+    }
+  };
+  $("btnCek").onclick = function(){ cekInbox(); toast("Mengecek inbox…"); };
+  $("btnTutup").onclick = function(){ $("isi").classList.remove("show"); };
+
+  mulai(false);
+})();
+</script>
+</body>
+</html>
